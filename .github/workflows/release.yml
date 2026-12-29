@@ -1,0 +1,51 @@
+name: WantDesk Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wantdesk-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  packages:
+    if: github.repository == 'ilemon18/want-desk' && !github.event.deleted && github.event.created
+    uses: ./.github/workflows/ci.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  publish:
+    needs: packages
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: WantDesk-updates
+          path: dist
+      - name: Publish both installers and the update manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="$GITHUB_REF_NAME"
+          version="${tag#v}"
+          cd dist
+          jq -e --arg version "$version" '.product == "WantDesk" and .version == $version' latest.json
+          # A slower build for an older tag must not replace a newer update.
+          highest=$(gh api --paginate "repos/$GH_REPO/releases" \
+            --jq '.[] | select(.draft == false and .prerelease == false) | .tag_name' |
+            sed -nE '/^v[0-9]+\.[0-9]+\.[0-9]+$/p' | sort -V | tail -1)
+          latest=true
+          if [[ -n "$highest" && "$(printf '%s\n' "$highest" "$tag" | sort -V | tail -1)" != "$tag" ]]; then
+            latest=false
+          fi
+          gh release create "$tag" --repo "$GH_REPO" --verify-tag --latest="$latest" \
+            --title "WantDesk $tag" --notes "" \
+            "wantdesk-macos-$version.dmg" "wantdesk-win-$version.exe" latest.json

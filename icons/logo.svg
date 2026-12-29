@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <title>WantDesk</title>
+  <rect width="128" height="128" rx="29" fill="#FFF7E6"/>
+  <path fill="#191714" d="M12 37H33L54 91H33Z"/>
+  <path fill="#CF4407" d="M33 91L55 37H73L53 91Z"/>
+  <path fill="#FF640A" d="M55 37H73L84 65L95 37H116L95 91H75Z"/>
+</svg>

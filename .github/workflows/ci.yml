@@ -1,0 +1,131 @@
+name: WantDesk CI
+on:
+  pull_request:
+    types: [opened, reopened]
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      tag:
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  governance:
+    name: Documentation and CLI checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply the pushed version to this checkout
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python scripts/release.py from-tag "$TAG"
+      - run: python scripts/docs.py check
+      - run: python scripts/test_github.py
+      - run: python scripts/test_release.py
+  native:
+    name: Test and package (${{ matrix.os }})
+    needs: governance
+    env:
+      WANTDESK_REPOSITORY: ${{ github.repository }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply the pushed version to this checkout
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python scripts/release.py from-tag "$TAG"
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci --prefix browser-driver --ignore-scripts
+      - run: npm test --prefix browser-driver
+      - run: npm ci --prefix frontend
+      - run: npm test --prefix frontend
+      - run: npm run build --prefix frontend
+      - run: echo "FRONTEND_BUILT=1" >> "$GITHUB_ENV"
+        shell: bash
+      - run: cargo fmt --check
+      - run: cargo test --locked
+      - name: Verify the pinned embedded Cua Driver
+        shell: bash
+        run: |
+          python scripts/cua.py --stage "${{ runner.os == 'macOS' && 'macos' || 'windows' }}"
+          cargo test --locked embedded_contract -- --ignored
+      - if: runner.os == 'macOS'
+        run: |
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          bash scripts/build-macos.sh
+          stage=$(mktemp -d "$PWD/target/dmg-check.XXXXXX")
+          /bin/sh src/copy-dmg.sh "$PWD/release/WantDesk-macOS.dmg" "$stage"
+          codesign --verify --deep --strict "$stage/WantDesk.app"
+          cmp release/WantDesk.app/Contents/MacOS/wantdesk "$stage/WantDesk.app/Contents/MacOS/wantdesk"
+      - if: runner.os == 'Windows'
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y }
+          ./scripts/build-windows.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WantDesk-${{ runner.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+          if-no-files-found: error
+  updates:
+    name: Assemble update files
+    needs: native
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Apply the pushed version to this checkout
+        if: inputs.tag != ''
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: python scripts/release.py from-tag "$TAG"
+      - uses: actions/download-artifact@v4
+        with:
+          name: WantDesk-macOS
+          path: release
+      - uses: actions/download-artifact@v4
+        with:
+          name: WantDesk-Windows
+          path: release
+      - id: bundle
+        run: |
+          directory=$(python scripts/github.py manifest --repo "$GITHUB_REPOSITORY")
+          echo "directory=$directory" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WantDesk-updates
+          path: ${{ steps.bundle.outputs.directory }}
+          if-no-files-found: error

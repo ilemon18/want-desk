@@ -1,0 +1,21 @@
+{
+  "productName": "WantDesk",
+  "identifier": "io.netpilot.desktop",
+  "build": { "frontendDist": "frontend/dist" },
+  "app": {
+    "windows": [
+      {
+        "title": "WantDesk",
+        "dragDropEnabled": false,
+        "width": 1240,
+        "height": 800,
+        "minWidth": 940,
+        "minHeight": 580
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'"
+    }
+  },
+  "bundle": { "active": false, "icon": [] }
+}

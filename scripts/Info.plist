@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>io.netpilot.desktop</string>
+<key>CFBundleDisplayName</key><string>WantDesk</string>
+<key>CFBundleName</key><string>WantDesk</string>
+<key>CFBundleVersion</key><string>0.0.1</string>
+<key>CFBundleShortVersionString</key><string>0.0.1</string>
+<key>CFBundleExecutable</key><string>wantdesk</string>
+<key>CFBundleIconFile</key><string>icon.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSMinimumSystemVersion</key><string>13.0</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>授权后使用系统事件访问前台界面元素。</string>
+<key>NSLocalNetworkUsageDescription</key><string>发现并连接你授权的局域网设备。</string>
+<key>NSBonjourServices</key><array><string>_netpilot._udp</string></array>
+</dict></plist>
